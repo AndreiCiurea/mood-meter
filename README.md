@@ -19,8 +19,9 @@ Needs a recent Claude Code and Python 3.9+. Tested on macOS only.
 ## What you get
 
 - The share of your messages that were calm, upset or angry, by day and by session.
-- A live page on your computer. Fume shows **right now** (your last 5 messages of the past 30 minutes) or
+- A live page on your computer that opens in your browser. Fume shows **right now** (your last 5 messages of the past 30 minutes) or
   **any day** you pick.
+- Optionally, Fume in a line at the bottom of Claude Code. Ask: "show Fume in my status line".
 - A "Find out why I'm frustrated" button that names the causes and suggests a fix for each.
 - A widget file you can share. It holds counts and dates only.
 

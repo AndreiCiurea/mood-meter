@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Mood meter: how often you were calm, upset or angry with Claude Code.
 Reads local history, lets Claude judge each message you typed, keeps only labels and dates."""
-import argparse, datetime, glob, json, os, re, subprocess, sys, tempfile, threading, time
+import argparse, datetime, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOME = os.path.expanduser("~")
-HISTORY = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", os.path.join(HOME, ".claude")), "projects")
+CONFIG = os.environ.get("CLAUDE_CONFIG_DIR", os.path.join(HOME, ".claude"))
+HISTORY = os.path.join(CONFIG, "projects")
+SETTINGS = os.path.join(CONFIG, "settings.json")
 CACHE = os.environ.get("MOOD_CACHE", os.path.join(HOME, ".claude", "mood-meter", "labels.json"))
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOODS = ("calm", "upset", "angry")
@@ -168,6 +170,41 @@ def summary(found, labels, error=None):
             "updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M")}
 
 
+def note_now(now):
+    """What the status line reads."""
+    path = os.path.join(os.path.dirname(CACHE), "now.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump({"at": time.time(), "now": now}, f)
+    os.replace(path + ".tmp", path)
+
+
+def statusline(turn_on):
+    """Add or remove Fume's line in Claude Code. Never replaces a status line the person already has."""
+    script = os.path.join(os.path.dirname(CACHE), "statusline.py")  # stays put when the plugin updates
+    command = "python3 " + shlex.quote(script)
+    try:
+        with open(SETTINGS) as f:
+            settings = json.load(f)
+    except FileNotFoundError:
+        settings = {}
+    current = settings.get("statusLine")
+    if current and current.get("command") != command:
+        return "You already have a status line, so nothing was changed."
+    if turn_on:
+        os.makedirs(os.path.dirname(script), exist_ok=True)
+        shutil.copy(os.path.join(HERE, "statusline.py"), script)
+        settings["statusLine"] = {"type": "command", "command": command, "refreshInterval": 5}
+    elif not current:
+        return "Fume's line was not on."
+    else:
+        del settings["statusLine"]
+    with open(SETTINGS + ".tmp", "w") as f:
+        json.dump(settings, f, indent=2)
+    os.replace(SETTINGS + ".tmp", SETTINGS)
+    return "Fume's line is on. It moves while the live mood meter is running." if turn_on else "Fume's line is off."
+
+
 def page(data):
     with open(os.path.join(HERE, "widget.html"), encoding="utf-8") as f:
         return f.read().replace("__DATA__", json.dumps(data).replace("<", "\\u003c"))
@@ -191,7 +228,7 @@ def report(s):
     return "\n".join(out)
 
 
-def live(model, port, every, a_why):
+def live(model, port, every, a_why, show=True):
     state = {"data": summary(messages(), load())}
 
     def loop():
@@ -201,6 +238,7 @@ def live(model, port, every, a_why):
             try:
                 found, labels = update(model, progress)
                 state["data"] = summary(found, labels)
+                note_now(state["data"]["now"])
             except Exception as e:  # keep serving; show the problem on the page
                 state["data"] = dict(state["data"], error=str(e)[:200])
                 print("mood-meter:", e, file=sys.stderr, flush=True)
@@ -244,14 +282,17 @@ def live(model, port, every, a_why):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=loop, daemon=True).start()
     print("Live widget: http://127.0.0.1:%d/" % port, flush=True)
+    if show:
+        webbrowser.open("http://127.0.0.1:%d/" % port)
     server.serve_forever()
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=["count", "report", "widget", "live", "why"])
+    p.add_argument("command", choices=["count", "report", "widget", "live", "why", "statusline-on", "statusline-off"])
     p.add_argument("out", nargs="?", default="mood-widget.html")
     p.add_argument("--model", default="haiku")
+    p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.add_argument("--why-model", default="sonnet")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--every", type=int, default=10, help="seconds between checks in live mode")
@@ -261,10 +302,12 @@ def main():
         new = sum(1 for k in found if k not in labels)
         print("%d typed messages on disk, %d not judged yet (%d Claude calls, model %s)"
               % (len(found), new, -(-new // BATCH), a.model))
+    elif a.command.startswith("statusline"):
+        print(statusline(a.command.endswith("on")))
     elif a.command == "why":
         print(json.dumps(why(a.why_model), indent=2, ensure_ascii=False))
     elif a.command == "live":
-        live(a.model, a.port, a.every, a.why_model)
+        live(a.model, a.port, a.every, a.why_model, not a.no_open)
     else:
         s = summary(*update(a.model, lambda d, n, *_: print("judged %d/%d" % (d, n), file=sys.stderr, flush=True)))
         if a.command == "report":

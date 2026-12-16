@@ -17,8 +17,9 @@ Run `scripts/mood.py` from this skill's folder with `python3`. Do not read the h
 |---|---|
 | the numbers | `mood.py report` |
 | a widget file to share | `mood.py widget mood-widget.html` |
+| Fume at the bottom of Claude Code | `mood.py statusline-on`, and start `live` if it is not running (`statusline-off` removes it) |
 | why they were upset | `mood.py why` (or the button on the live page) |
-| a widget that updates by itself | `mood.py live` in the background, then give them the printed address |
+| a widget that updates by itself | `mood.py live` in the background (it opens the browser), then give them the printed address |
 
 The first run judges the whole backlog and can take several minutes: run it in the background.
 On the live page Fume shows the last 5 messages of the past 30 minutes; the numbers show the long view.
@@ -26,6 +27,8 @@ On the live page Fume shows the last 5 messages of the past 30 minutes; the numb
 
 Numbers cover all sessions together, with a list per session. `why` sends the latest upset messages and the
 agent's words before them to Claude. Its answer quotes their work, so keep it out of anything shared.
+
+`statusline-on` edits their Claude Code `settings.json`: say so and get a yes first.
 
 To share it, publish the file from `widget`, for example as a Claude artifact. It holds only counts and dates.
 A published copy does not update by itself; only the local `live` page does. Publish only when they ask.
