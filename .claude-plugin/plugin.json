@@ -1,0 +1,9 @@
+{
+  "name": "mood-meter",
+  "version": "0.1.0",
+  "description": "How often you get upset or angry with your AI agents, as a live widget",
+  "license": "MIT",
+  "author": {
+    "name": "AndreiCiurea"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "mood-meter",
+  "owner": {
+    "name": "AndreiCiurea"
+  },
+  "plugins": [
+    {
+      "name": "mood-meter",
+      "source": "./",
+      "description": "How often you get upset or angry with your AI agents, as a live widget"
+    }
+  ],
+  "description": "Mood meter for your AI agents"
+}

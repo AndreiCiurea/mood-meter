@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+mood-widget.html
+.DS_Store

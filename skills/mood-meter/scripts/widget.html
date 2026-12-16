@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mood meter</title>
+<style>
+/* a kettle on a stove: Fume's side on the left, the numbers on the right, stacked on a phone */
+:root{color-scheme:light;--ink:#2b1b2e;--ink2:#6d5f70;--card:#fffdfd;--page:#efe7ee;--soft:#f5eff4;--line:#e8dfe7;--calm:#d9d0da;--upset:#f5a800;--angry:#dc3c3d;
+--font:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;--mood:#bfe6dc;--hi:#8fe0d0;--kettle:#4fb6a5;--lo:#2f8578}
+body[data-mood=simmer]{--mood:#ffe29a;--hi:#ffd27a;--kettle:#f2a93b;--lo:#c47a12}
+body[data-mood=steam]{--mood:#ffc296;--hi:#ffab73;--kettle:#ee7a3c;--lo:#b84d17}
+body[data-mood=boil]{--mood:#ff9d8f;--hi:#ff7f74;--kettle:#dc3c3d;--lo:#99202a}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#f4eef5;--ink2:#b3a5b6;--card:#241a27;--page:#130d15;--soft:#2e2232;--line:#3a2d3e;--calm:#4d3f52}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#f4eef5;--ink2:#b3a5b6;--card:#241a27;--page:#130d15;--soft:#2e2232;--line:#3a2d3e;--calm:#4d3f52}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font:15px/1.45 var(--font);display:flex;justify-content:center;align-items:center;padding:24px 16px}
+main{width:100%;max-width:900px;background:var(--card);border-radius:36px;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:8px;padding:8px;box-shadow:0 30px 60px -30px rgba(43,27,46,.35)}
+.stage{background:radial-gradient(circle at 50% 30%,#fff9 0,#fff0 65%),var(--mood);color:#2b1b2e;border-radius:28px;text-align:center;padding:20px 24px 24px;display:flex;flex-direction:column;justify-content:center;transition:background-color .6s}
+.stage svg{width:100%;max-width:300px;height:auto;margin:0 auto}
+h1{font-size:36px;line-height:1.05;margin:8px 0;font-weight:800;letter-spacing:-.015em;text-wrap:balance}
+.stage p{margin:0 auto;max-width:30ch;text-wrap:balance}
+.scale{margin:22px 0 0}
+.track{position:relative;display:grid;grid-template-columns:10fr 15fr 20fr 55fr;gap:3px;height:12px}
+.track span{border-radius:6px}
+#pin{position:absolute;top:-5px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:5px solid #2b1b2e;transition:left .6s}
+.ends{display:flex;justify-content:space-between;font-size:12px;margin-top:8px;opacity:.75}
+.body{padding:22px 24px 20px;min-width:0}
+.total{display:flex;align-items:center;gap:16px}
+.total b{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.total span{max-width:18ch;color:var(--ink2)}
+.split{display:flex;gap:3px;height:16px;margin:16px 0 10px}
+.split span{border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.facts div{background:var(--soft);border-radius:18px;padding:12px 16px}
+.facts b{display:block;font-size:22px;font-weight:800}
+.facts span{color:var(--ink2);font-size:13px}
+h2{font-size:15px;margin:22px 0 10px}
+#bars{display:flex;align-items:stretch;gap:2px;height:104px}
+.day{flex:1;max-width:18px;display:flex;flex-direction:column-reverse;gap:1px;background:var(--soft);border-radius:6px;overflow:hidden}
+.axis{display:flex;justify-content:space-between;color:var(--ink2);font-size:12px;margin-top:6px}
+details{border-top:1px solid var(--line);padding-top:10px;margin-top:12px;overflow-x:auto}
+summary{cursor:pointer;font-weight:700}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px;margin-top:8px}
+td,th{text-align:right;padding:4px 0;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+#why{margin-top:18px;width:100%;padding:14px;border:0;border-radius:999px;background:var(--ink);color:var(--card);font:800 15px var(--font);cursor:pointer;transition:transform .12s}
+#why:active{transform:scale(.98)}#why:disabled{opacity:.55;cursor:wait}
+.stage button{border:0;background:none;color:inherit;font:800 14px var(--font);cursor:pointer;border-radius:999px;padding:7px 16px}
+.tabs{align-self:center;display:flex;gap:4px;background:#fff8;border-radius:999px;padding:4px}
+.stage .tabs button[aria-pressed=true]{background:#2b1b2e;color:#fff}
+.pick{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:8px;font-weight:800}
+.stage .pick button{background:#fff8;padding:4px 12px}.stage .pick button:disabled{opacity:.3;cursor:default}
+.pick span{min-width:8ch}
+.tabs[hidden],.pick[hidden]{display:none}
+.day{cursor:pointer}.day.on{outline:2px solid var(--ink);outline-offset:-1px}
+:focus-visible{outline:3px solid var(--upset);outline-offset:2px}
+.cause{margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--soft)}
+.cause p{margin:0}.cause strong{display:block;margin-bottom:6px}.cause .quote{color:var(--ink2);margin:6px 0}
+footer{font-size:12px;color:var(--ink2);margin-top:16px}
+@media(max-width:760px){body{align-items:flex-start}main{grid-template-columns:minmax(0,1fr);max-width:440px}}
+/* mascot: one set of parts per mood */
+.m{display:none}
+body[data-mood=chill] .chill,body[data-mood=simmer] .simmer,body[data-mood=steam] .steam,body[data-mood=boil] .boil{display:inline}
+.puff{animation:rise 2.4s ease-in infinite}.puff:nth-of-type(2){animation-delay:.8s}.puff:nth-of-type(3){animation-delay:1.6s}
+@keyframes rise{0%{opacity:.2;transform:translateY(8px)}40%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
+.flame{transform-origin:120px 224px;animation:flick .5s ease-in-out infinite alternate}
+@keyframes flick{to{transform:scaleY(1.18)}}
+.eyes{transform-origin:118px 130px;animation:blink 5s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+body[data-mood=boil] #kettle{animation:shake .25s linear infinite}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.puff,.flame,.eyes,#kettle{animation:none!important}}
+</style></head><body data-mood="chill"><main>
+<section class="stage">
+<div class="tabs" id="tabs" hidden><button id="tnow">Right now</button><button id="tday">By day</button></div>
+<div class="pick" id="pick"><button id="prev" aria-label="Previous day">‹</button><span id="when"></span><button id="next" aria-label="Next day">›</button></div>
+<svg viewBox="0 0 240 240" role="img" aria-labelledby="alt"><title id="alt">Fume the kettle</title>
+ <defs><radialGradient id="skin" cx=".35" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--hi)"/><stop offset=".55" style="stop-color:var(--kettle)"/><stop offset="1" style="stop-color:var(--lo)"/></radialGradient></defs>
+ <g fill="#fff">
+  <circle class="puff m simmer steam boil" cx="208" cy="68" r="10"/>
+  <circle class="puff m steam boil" cx="220" cy="46" r="13"/>
+  <circle class="puff m boil" cx="196" cy="28" r="16"/>
+ </g>
+ <g class="m boil" fill="#dc3c3d" stroke="#2b1b2e" stroke-width="4" stroke-linejoin="round"><path d="M22 66l16 13-20 5 18 10"/><path d="M58 24l6 20-19-8 10 19"/></g>
+ <!-- stove: the flame grows with the mood -->
+ <g class="flame" stroke-linejoin="round">
+  <path class="m chill" d="M108 224q4-12 12 0 8-12 12 0z" fill="#3fa7e0"/>
+  <path class="m simmer" d="M84 224q6-18 16 0 8-22 20 0 10-22 20 0 8-18 16 0z" fill="#3fa7e0"/>
+  <path class="m steam" d="M72 224q4-28 20-4 6-34 28 0 18-36 28 0 14-24 20 4z" fill="#f5a800"/>
+  <path class="m boil" d="M60 224q-2-40 24-14 8-46 36-8 24-44 36 6 26-28 24 16z" fill="#dc3c3d"/>
+ </g>
+ <rect x="50" y="222" width="140" height="12" rx="6" fill="#2b1b2e"/>
+ <g id="kettle" stroke="#2b1b2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M62 94C52 26 182 26 172 94" fill="none" stroke-width="13"/>
+  <path d="M168 122l36-44q10 0 14 10l-28 62z" fill="url(#skin)"/>
+  <path d="M82 204v10M154 204v10" stroke-width="14"/>
+  <path d="M118 76c52 0 74 42 70 90-2 30-24 42-70 42s-68-12-70-42c-4-48 18-90 70-90z" fill="url(#skin)"/>
+  <path d="M80 82c8-22 68-22 76 0z" fill="url(#skin)"/><circle cx="118" cy="60" r="9" fill="#2b1b2e"/>
+  <path d="M66 142c0-22 10-38 24-46" fill="none" stroke="#fff" stroke-width="8" opacity=".5"/>
+  <g stroke="none" fill="#ff5d6c" opacity=".45"><ellipse cx="78" cy="156" rx="11" ry="7"/><ellipse cx="160" cy="156" rx="11" ry="7"/></g>
+  <g class="m chill" fill="none"><path d="M86 136q11-13 22 0M130 136q11-13 22 0M101 156q18 22 36 0"/></g>
+  <g class="m simmer"><g class="eyes" stroke="none"><circle cx="97" cy="134" r="10" fill="#2b1b2e"/><circle cx="141" cy="134" r="10" fill="#2b1b2e"/><circle cx="100" cy="130" r="3.5" fill="#fff"/><circle cx="144" cy="130" r="3.5" fill="#fff"/></g><path d="M84 116h26M130 112l26-7M104 164h30" fill="none"/></g>
+  <g class="m steam"><g class="eyes" stroke="none"><circle cx="97" cy="138" r="9" fill="#2b1b2e"/><circle cx="141" cy="138" r="9" fill="#2b1b2e"/><circle cx="100" cy="135" r="3" fill="#fff"/><circle cx="144" cy="135" r="3" fill="#fff"/></g><path d="M80 114l30 13M158 114l-30 13M101 171q18-18 36 0" fill="none"/></g>
+  <g class="m boil"><path d="M80 110l32 16M158 110l-32 16M84 132l20 8-20 8M154 132l-20 8 20 8" fill="none"/><path d="M96 180c2-32 44-32 46 0z" fill="#2b1b2e"/></g>
+ </g>
+</svg>
+<h1 id="title"></h1>
+<p id="say"></p>
+<div class="scale"><div class="track"><span style="background:#4fb6a5"></span><span style="background:#f2a93b"></span><span style="background:#ee7a3c"></span><span style="background:#dc3c3d"></span><i id="pin"></i></div>
+<div class="ends"><span>chill</span><span>boiling</span></div></div>
+</section>
+<div class="body">
+<div class="total"><b id="hero"></b><span id="sub"></span></div>
+<div class="split" id="split"></div>
+<div class="legend" id="legend"></div>
+<div class="facts"><div><b id="hot"></b><span id="hotsub"></span></div><div><b id="cool"></b><span>days under 10%</span></div></div>
+<h2>Day by day</h2>
+<div id="bars"></div>
+<div class="axis"><span id="first"></span><span id="last"></span></div>
+<div id="whybox" hidden><button id="why">Find out why I'm frustrated</button><div id="causes"></div></div>
+<details><summary>By session</summary><table id="sessions"></table></details>
+<details><summary>By day</summary><table id="table"></table></details>
+<footer id="foot"></footer>
+</div>
+</main>
+<script>
+let data = __DATA__;
+const M = ["calm","upset","angry"], $ = id => document.getElementById(id);
+const sum = o => M.reduce((n,m) => n + o[m], 0);
+const pct = (a,b) => b ? Math.round(100*a/b) : 0;
+// Fume's moods, by share of upset or angry messages: [upper limit, key, title, line]
+const MOODS = [[10,"chill","Fume is chilling","Smooth sailing. Barely a bubble."],
+  [25,"simmer","Fume is simmering","A few things are getting to you."],
+  [45,"steam","Fume is steaming","Your agents might want to read the room."],
+  [101,"boil","Fume is boiling over","Put the keyboard down. Drink some water."]];
+const nice = s => new Date(s.slice(0,10) + "T12:00").toLocaleDateString("en-GB", {day:"numeric", month:"short"});
+const bad = x => pct(x.upset + x.angry, sum(x));
+const live = ["127.0.0.1","localhost"].includes(location.hostname);
+// What the kettle shows: the person's choice, or right now while there is something recent.
+let view = null, picked = null;
+function draw(d){
+  data = d;
+  const n = sum(d.total);
+  const showing = !live ? "day" : view || (d.now ? "now" : "day");
+  let i = d.days.findIndex(x => x.date === picked);
+  if (i < 0) i = d.days.length - 1;
+  const day = d.days[i];
+  const r = showing === "now" ? d.now : null;
+  // Right now: one upset message of five is simmering, three is boiling, an angry latest one goes straight there.
+  const hits = r ? r.upset + r.angry : 0;
+  const level = r ? (r.last === "angry" ? 3 : Math.min(hits, 3)) : 0;
+  const share = day ? bad(day) : 0;
+  const now = showing === "now" ? [5, 17, 35, 72][level] : share;
+  const mood = MOODS.find(x => now < x[0]);
+  document.body.dataset.mood = mood[1];
+  const isToday = day && day.date === d.updated.slice(0,10);
+  $("tabs").hidden = !live;
+  $("tnow").setAttribute("aria-pressed", showing === "now");
+  $("tday").setAttribute("aria-pressed", showing === "day");
+  $("pick").hidden = showing !== "day" || !day;
+  $("when").textContent = day ? (isToday ? "Today" : nice(day.date)) : "";
+  $("prev").disabled = i <= 0;
+  $("next").disabled = i >= d.days.length - 1;
+  $("title").textContent = day ? mood[2] : "Fume is waiting";
+  $("say").textContent = !day ? "Nothing judged yet."
+    : showing === "now" ? (r ? `${hits} of your last ${sum(r)} messages ${hits === 1 ? "was" : "were"} upset or angry. ${mood[3]}` : "No messages in the past 30 minutes.")
+    : `${share}% of ${sum(day)} messages ${isToday ? "today" : "that day"} were upset or angry.${isToday ? " " + mood[3] : ""}`;
+  $("alt").textContent = $("title").textContent;
+  $("pin").style.left = Math.min(now, 100) + "%";
+  const hot = d.days.reduce((a,x) => !a || bad(x) > bad(a) ? x : a, null);
+  $("hot").textContent = hot ? bad(hot) + "%" : "–";
+  $("hotsub").textContent = hot ? "hottest day, " + nice(hot.date) : "hottest day";
+  $("cool").textContent = d.days.filter(x => bad(x) < 10).length + " of " + d.days.length;
+  $("hero").textContent = n ? pct(d.total.upset + d.total.angry, n) + "%" : "–";
+  $("sub").textContent = `upset or angry across ${n} messages`;
+  $("split").innerHTML = M.filter(m => d.total[m]).map(m => `<span style="flex:${d.total[m]};background:var(--${m})"></span>`).join("");
+  $("legend").innerHTML = M.map(m => `<span><i style="background:var(--${m})"></i>${m} ${pct(d.total[m],n)}%</span>`).join("");
+  $("bars").innerHTML = d.days.map(x => {const k = sum(x);
+    return `<div class="day${showing === "day" && x === day ? " on" : ""}" data-date="${x.date}" title="${x.date}: ${x.calm} calm, ${x.upset} upset, ${x.angry} angry">` +
+      ["upset","angry"].filter(m => x[m]).map(m => `<span style="background:var(--${m});height:${100*x[m]/k}%"></span>`).join("") + "</div>";}).join("");
+  $("first").textContent = d.days.length ? nice(d.days[0].date) : "";
+  $("last").textContent = d.days.length ? nice(d.days[d.days.length-1].date) : "";
+  $("table").innerHTML = "<tr><th>Day</th><th>Calm</th><th>Upset</th><th>Angry</th></tr>" +
+    d.days.slice().reverse().map(x => `<tr><td>${x.date}</td><td>${x.calm}</td><td>${x.upset}</td><td>${x.angry}</td></tr>`).join("");
+  $("sessions").innerHTML = "<tr><th>Session started</th><th>Messages</th><th>Upset or angry</th></tr>" +
+    d.sessions.map(x => `<tr><td>${x.start}</td><td>${sum(x)}</td><td>${pct(x.upset + x.angry, sum(x))}%</td></tr>`).join("");
+  $("foot").textContent = "Updated " + d.updated + ". Judged by Claude. Only counts and dates, no message text." +
+    (d.waiting ? " " + d.waiting + " still to judge." : "") + (d.error ? " Problem: " + d.error : "");
+}
+const show = (v, date) => {view = v; picked = date; draw(data);};
+const step = by => {const at = picked ? data.days.findIndex(x => x.date === picked) : data.days.length - 1;
+  show("day", data.days[at + by].date);};
+$("tnow").onclick = () => show("now", null);
+$("tday").onclick = () => show("day", picked);
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("bars").onclick = e => {const bar = e.target.closest(".day"); if (bar) show("day", bar.dataset.date);};
+draw(data);
+// In live mode the local server has fresh numbers; a saved or published copy stays as it is.
+// Model text goes in with textContent only.
+function add(parent, tag, text, cls){const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e;}
+if (live) {
+  $("whybox").hidden = false;
+  $("why").onclick = async () => {
+    const box = $("causes"); $("why").disabled = true; box.textContent = "Claude is reading your upset messages…";
+    try {
+      const r = await (await fetch("/why", {method:"POST", headers:{"X-Mood":"why"}})).json();
+      box.textContent = "";
+      if (r.error) add(box, "p", "Could not do it: " + r.error);
+      else if (!r.looked) add(box, "p", "No upset messages to look at.");
+      else {
+        r.causes.forEach(c => {const card = add(box, "div", "", "cause");
+          add(card, "strong", `${c.count} times`); add(card, "p", c.cause); add(card, "p", `“${c.example}”`, "quote"); add(card, "p", "Try: " + c.fix);});
+        add(box, "p", "From your latest " + r.looked + " upset or angry messages.");
+      }
+    } catch (e) { box.textContent = "The mood meter stopped."; }
+    $("why").disabled = false;
+  };
+  setInterval(() => fetch("/data.json").then(r => r.json()).then(draw).catch(() => {
+    $("foot").textContent = "Not live: the mood meter stopped.";}), 5000);
+}
+</script></body></html>
